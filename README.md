@@ -1,126 +1,123 @@
-# Decodify: Decode December Online Preliminary Starter
+# Decodify: Kernel Panic
 
-Decodify is a 2D Phaser 3 + TypeScript platformer starter kit for the **Decode December: Online Preliminary Hackathon** (5 hours, top 50 teams qualify for the Onsite Final).
+> **Decode December 2026 · Online Preliminary** · Team: **TEAM_NAME** · Members: MEMBER_1, MEMBER_2, MEMBER_3, MEMBER_4
 
-Two levels, three lives, coins, stompable enemies, springs, moving platforms, NPCs with dialogue, a level validator, and a live physics tuning panel already work out of the box. Every feature is either JSON data or a small module you can extend.
+**Decodify: Kernel Panic** turns the 2-level Decodify starter into a short, complete platformer with its own world, story, mechanics, sound and two AI features.
 
-## Prerequisites and quickstart
+You are **Bit**, a tiny program trapped inside a computer that is crashing. Run, jump and **overclock-dash** through three corrupted levels, past flickering memory blocks, firewalls and bug drones, to reach the kernel core and restart the machine. A rubber **Debug Duck** watches how you play and gives you hints, live from an AI model when one is available and from built-in rules when it isn't.
 
-Install **Node 22.12+ LTS** before the hackathon starts (`node -v` to verify).
+![Kernel Panic world](docs/images/kernel-panic.png)
+
+## Quick start
 
 ```bash
 npm install
-npm run dev
+npm run dev        # open the printed URL, press Enter twice
+npm run check      # identity + secret scan + validate + typecheck + tests + build
 ```
 
-On Windows PowerShell, if `npm` fails with a script execution policy error, run `npm.cmd` (or use Command Prompt or Git Bash). Open the printed URL, press Enter twice, and play.
+On Windows PowerShell use `npm.cmd install`, `npm.cmd run dev`, `npm.cmd run check`.
 
-## Keep the name
+**Judges:** on Level Select press **`U`** to unlock every level, then **`3`, `4`, `5`** jump straight to the new Kernel Panic levels. Press **`F`** for an AI fuzz level.
 
-The game must remain named **Decodify** across the title screen, browser tab (`index.html`), this README heading, and `package.json`. Change the levels, hero, story, mechanics, art, and audio, but keep the name so judging compares every team against the same baseline.
+## What we added (change summary)
+
+### New levels: World 2 "Kernel Panic" (R3)
+
+| Level | Name | Theme | What it teaches |
+| :--- | :--- | :--- | :--- |
+| 2-1 | **Boot Sequence** | `kernel` (cyan circuit) | Dash over a 6-tile gap, first checkpoint, a wave of glitch blocks over a spike pit, a drone, a spring onto a server tower |
+| 2-2 | **Firewall** | `firewall` (red alert) | Find decrypt keys to drop two full-height firewalls, drone corridor, glitch bridge, vertical lift to a hidden key |
+| 2-3 | **Kernel Core** | `core` (magenta) | Dash-chain through a drone over a 10-tile void, a rising-and-falling glitch staircase, spring to a key ledge, final firewall and moving platform |
+| FUZZ | *generated* | `kernel` | Endless procedural level (press `F` on Level Select). See AI features below |
+
+All levels are data-only JSON in `src/levels/world2/`. They pass `npm run validate`, and a unit test checks that they really use the new mechanics.
+
+### Custom mechanics and entities (R4), all original
+
+| Type (level JSON) | File | What it does |
+| :--- | :--- | :--- |
+| Overclock Dash (player ability) | `src/content/player.ts` (`Bit`) | `SHIFT` / `X` / `K`: a gravity-free horizontal burst with a cyan afterimage trail. One dash per airtime, refilled on landing. **While dashing you are an attack**: dashing through an enemy destroys it (+50 bonus) and **refills the dash mid-air**, so you can chain dashes across gaps. |
+| `checkpoint` | `src/entities/Checkpoint.ts` | "git commit" flag. Dying respawns you at the last commit. Coins and keys collected before the commit stay collected; pickups after it respawn (no farming). |
+| `block.glitch` | `src/entities/GlitchBlock.ts` | Corrupted memory that phases in and out on a timer (`period`, `offset`, `on`). It jitters and flickers as a warning before it vanishes. Staggered offsets make "waves" you can surf. Timing is a pure, tested function (`src/utils/glitch.ts`). |
+| `key` + `gate` | `src/entities/KeyShard.ts`, `src/entities/FirewallGate.ts` | Decrypt keys open every firewall on the same `channel`. Gates are solid for the player and enemies, then dissolve with a shake and a sound. The HUD shows `FIREWALLS n/m`. |
+| `enemy.drone` | `src/entities/enemies/BugDrone.ts` | A flying bug that patrols a figure-of-eight (`range`, `bob`, `speed`), ignores walls and swoops toward you when you pass underneath. Stomp it or dash through it. |
+| `npc.duck` | `src/entities/DebugDuck.ts` | The Debug Duck: an adaptive hint NPC (AI below). |
+
+### Polish and feedback (R5)
+
+- **Sound:** a WebAudio synthesizer (`src/core/sfx.ts`) with no audio files. It covers jump, dash, coin, stomp, hurt, death, spring, key, firewall, checkpoint, NPC chatter and win. `M` mutes.
+- **Visual identity:** three neon themes, circuit-board tiles, parallax server towers with blinking LEDs, binary rain, a glowing title screen, a dash afterimage, death and impact particle bursts, and a short **hitstop** freeze-frame on stomps and dash kills.
+- **HUD:** a speedrun timer, a per-level death counter, a dash-ready indicator, firewall progress, 5 hearts, and toasts moved to the top so they never cover the player.
+- **Feel and flow:** springs always give a full launch, there are checkpoints, and runs have 5 lives because Kernel Panic levels are longer.
 
 ## Controls
 
 | Action | Keys |
 | :--- | :--- |
-| Move | `A` / `D` or Left / Right |
-| Jump | `Space`, `W`, `Z`, or Up |
-| Pause | `Esc` or `P` |
-| Restart level | `R` |
-| Unlock all levels (Level Select) | `U` |
-| Tuning panel | `~` (backtick) |
-| Erase saved progress | `R` twice on the title screen |
+| Move | `A` / `D` or `←` / `→` |
+| Jump | `Space`, `W`, `Z`, or `↑` |
+| **Overclock Dash** (new) | `Shift`, `X`, or `K` |
+| **Mute / unmute** (new) | `M` |
+| Pause | `Esc` or `P` (then `Q` to quit) |
+| Restart level | `R` (a full restart that clears checkpoints) |
+| Unlock all levels (Level Select) | `U` (kept for judges) |
+| **Fuzz level** (Level Select, new) | `F` |
+| Tuning panel | `~` |
 
-Touch devices get on-screen controls automatically. The base game ships silent on purpose; adding sound and music is [Challenge 11](docs/CHALLENGES.md#challenge-11--give-it-a-voice).
+## AI features (Bonus Track E)
 
-## Hackathon rules and judging
+Both features use the starter's `src/ai/client.ts` (`askLines`, `askJson`) against FreeLLMAPI or any OpenAI-compatible `/v1` endpoint, configured in `.env.local` (never committed). **Nothing in the game loop waits on a model.**
 
-- **Time and cutoff:** 5 hours. The top 50 teams qualify for the Onsite Final.
-- **AI coding assistants:** Cursor, Copilot, Claude, Codex, and similar tools are allowed. Test and understand every change you submit.
-- **Originality rule:** Copying tutorial examples from [docs/CHALLENGES.md](docs/CHALLENGES.md) (`Bouncer`, `Gem`, `npc.keeper`) unchanged only meets the minimum `R3`/`R4` baseline. High Creativity scores require original mechanics, enemies, level design, or visual identity.
-- **Deliverables:** Your GitHub repository (or project folder), a **2 to 5 minute demo or explanatory video** showing your changes and gameplay, and a short change summary in your README (plus offline AI proof if you implement the AI track; a live URL is optional).
+### 1. Debug Duck: adaptive hints (Demo A + C), `src/ai/duck.ts`
 
-### Scoring rubric (100% Base + Up to 15% Bonus)
+- On every (re)spawn the duck builds a snapshot of your run: level, **deaths in this level, seconds spent, last cause of death (spikes / fall / enemy), firewalls still locked**.
+- It asks the model for three short, funny hints specific to that snapshot, e.g. advice about the dash after you keep falling. The label under the duck shows `AI … thinking`, then `AI ● live`.
+- Results are **cached** by (level, death bucket, cause, keys), so a death-restart loop never spams the gateway.
+- Output is sanitized: quotes and markdown are stripped, lines are capped at 90 characters and 3 lines.
 
-| Criterion | Weight | What judges look for |
-| :--- | :---: | :--- |
-| Gameplay and Fun | 30% | Playable, readable, fair progression, enjoyable for a first-time player |
-| Technical Execution | 25% | Clean data-driven code, zero console errors, passes `npm run check` |
-| Creativity and Identity | 25% | Original mechanics, enemies, level ideas, art, or theme |
-| Craft and Polish | 20% | Controls, visual readability, juice, feedback, audio |
-| AI Integration (Optional Bonus) | Up to +15% | Runtime AI feature (dialogue, levels, cast) with graceful offline fallback |
+### 2. Fuzz Test levels (Demo B), `src/ai/fuzz.ts`
 
-A strong non-AI game competes at full 100% weight. If you add AI, the game must still boot and finish with the AI gateway switched off.
+- Press `F` on Level Select. The model returns only a small **design brief** (`name`, `difficulty 1-3`, `glitch`, `drones`, `firewall`, `tagline`). It never writes tiles.
+- The brief is **schema-checked** (`isFuzzBrief`). A deterministic, seeded generator turns it into a map, and `validateLevel()` must pass before `registerLevel()` is called.
+- A unit test generates **300 seeds** and checks that every one validates.
 
-## What is in the box
+### Offline behavior (judges run without keys)
 
-- **1-1 "First Steps"** and **1-2 "The Toolkit"**, plus `_template.json` for new levels.
-- **Procedural canvas art** in `src/core/textures.ts`, plus ready-to-load PNG examples in `public/assets/`.
-- **Live tuning panel** (`~`) to adjust gravity, jump height, and acceleration during play.
-- **Level validator** (`npm run validate`) checking ragged maps, unknown legend characters, spawns inside walls, and missing goals.
-- **Unit and E2E tests** via Vitest and Playwright (`tests/`).
-- **Optional AI seam** in `src/ai/client.ts` (`ask`, `askJson`, `askLines`, `25 s` timeout) wired through Vite's `/llm` dev proxy for FreeLLMAPI or any OpenAI-compatible `/v1` endpoint. Read [docs/AI.md](docs/AI.md) before using it.
-
-## Project map
-
-```text
-src/
-  main.ts                 Phaser config + scene list
-  types.ts                shared, Phaser-free data types
-  ai/client.ts            optional OpenAI-compatible client (unused by default)
-  config/                 game size, depth, physics tuning, themes
-  core/                   event bus, entity registry, procedural art, animations
-  content/                hero spec + custom entity registrations
-  data/legend.ts          map character -> tile kind rules
-  entities/               Player, Enemy, Walker, Coin, Npc, Goal, MovingPlatform
-  levels/                 worlds.ts + world1/*.json
-  scenes/                 Boot, Title, LevelSelect, Game, HUD, Pause, Result
-  systems/                input, save, run state, level builder
-  ui/                     Button, TuningPanel, TouchControls
-  utils/                  math, level validation
-public/
-  assets/                 custom character PNGs
-  audio/                  optional sound files (Challenge 11)
-scripts/
-  validate-levels.ts      level JSON validator
-  verify-submission.ts    one-command pre-submission check (npm run check)
-docs/                     CHALLENGES.md, CHARACTERS.md, AI.md, EXTENDING.md, LEVEL_FORMAT.md, TUNING.md, ASSETS.md, Decodify_Problem_Statement.pdf
-```
-
-## Common tasks
-
-| I want to... | Do this |
+| Situation | What happens |
 | :--- | :--- |
-| Draw a character | Put art in `public/assets/`, load in `PreloadScene`, point a texture key at it |
-| Change the hero's look | Draw a 256x32 sheet and point `PLAYER_SPEC.texture` at it |
-| Change how the hero moves | Subclass `Player` and return it from `createPlayer` |
-| Add an NPC | Add `"type": "npc.keeper"` in level JSON, or register a type in `src/content/index.ts` |
-| Add an enemy | Copy `Walker`, change `tick()`, register in `src/content/index.ts` |
-| Add a level | Copy `_template.json`, import and add it in `src/levels/worlds.ts` |
-| Change physics feel | Press `~` and tune live, then copy values into `src/config/physics.ts` |
-| Add sound | Follow [CHALLENGES.md](docs/CHALLENGES.md#challenge-11--give-it-a-voice) |
-| Add runtime AI (Bonus) | Follow [docs/AI.md](docs/AI.md) |
+| Production build with no `VITE_AI_BASE_URL` | AI is skipped entirely. The duck shows `offline hints` and uses deterministic, cause-specific hints. `F` builds a level from the seed. |
+| Gateway down, timeout or 5xx | `ask*` returns `null`, the duck keeps its offline lines and the label switches to `offline hints`. |
+| Fuzz brief slow | The generator waits at most **8 s**, then falls back to the offline seed. |
+| Model returns junk JSON or a bad shape | `isFuzzBrief` rejects it and the offline brief is used. The level is always validated. |
+| Model throws | The error is caught and the offline hints are kept (tested). |
 
-## Scripts and submission check
+To try the live AI: copy `.env.example` to `.env.local`, fill in your gateway, then run `npm run dev`. Set `VITE_AI_DISABLED=true` to force offline mode in dev.
 
-Run `npm run check` before submitting. It verifies that the `Decodify` name is intact, checks `src/` for hardcoded API keys, and runs `validate`, `typecheck`, `test`, and `build`.
+## Architecture notes
+
+- **Data-driven:** every new thing is registered in `src/content/index.ts` and placed from level JSON. The loader and the scenes have no level-specific code.
+- **Respawn state** lives in `GameState` (`checkpoint`, `pickups`, `pendingPickups`, `levelDeaths`, `levelTimeMs`, `lastCause`), so a death-restart of `GameScene` (`respawn: true`) keeps it, while a fresh start or `R` clears it.
+- **New themes** add two optional fields to `Theme` (`tiles: 'circuit'`, `backdrop: 'grid'`). Old levels look exactly the same.
+- **Levels are generated by a script** (`tools/make_levels.py`) and committed as plain JSON.
+- **Tests:** `tests/unit/kernelPanic.test.ts` adds 14 tests (glitch timing, duck fallback, caching and error handling, prompt contents, output sanitizing, fuzz validity over 300 seeds, gate/key pairing, brief schema, the new world). All **39 tests** pass.
+
+## Asset and library credits
+
+- **All art is procedural** (Canvas 2D, `src/core/textures.ts` and our `src/core/cyberTextures.ts`). **All sound is synthesized** at runtime with WebAudio (`src/core/sfx.ts`). There are no third-party asset files.
+- [Phaser 3](https://phaser.io) (MIT), [Vite](https://vitejs.dev) (MIT), [Vitest](https://vitest.dev) (MIT), [TypeScript](https://www.typescriptlang.org) (Apache-2.0).
+- AI gateway: [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) (MIT) or any OpenAI-compatible endpoint. It is optional.
+- Based on the **Decodify starter** by Forkship (Decode December 2026).
+- AI coding assistants were used during development, as the rules allow.
+
+## Original starter documentation
+
+The rules, scoring and guides from the starter are still in `docs/`: [CHALLENGES.md](docs/CHALLENGES.md), [LEVEL_FORMAT.md](docs/LEVEL_FORMAT.md), [AI.md](docs/AI.md), [EXTENDING.md](docs/EXTENDING.md), [TUNING.md](docs/TUNING.md), [ASSETS.md](docs/ASSETS.md), [CHARACTERS.md](docs/CHARACTERS.md), and the [problem statement](docs/Decodify_Problem_Statement.pdf).
 
 | Command | What it does |
 | :--- | :--- |
-| `npm run dev` | Start Vite dev server with hot reload |
-| `npm run check` | Run Decodify identity check, secret scan, `validate`, `typecheck`, `test`, and `build` |
-| `npm run build` | Type-check and build static files into `dist/` |
-| `npm run preview` | Serve the production build locally |
-| `npm run typecheck` | Run `tsc --noEmit` |
-| `npm test` | Run Vitest unit tests |
-| `npm run test:e2e` | Run Playwright smoke test (`npx playwright install chromium` once) |
+| `npm run dev` | Start the Vite dev server and the `/llm` AI proxy |
+| `npm run check` | Run the full pre-submission gate |
+| `npm run build` | Typecheck and build into `dist/` (`base: './'`, works on GitHub Pages, Netlify or Vercel) |
+| `npm test` | Run the Vitest unit tests |
 | `npm run validate` | Validate every level JSON |
-| `npm run format` | Run Prettier across the project |
-
-## Deploying (optional)
-
-`vite.config.ts` sets `base: './'`, so `dist/` works on Vercel, Netlify, or GitHub Pages. Never commit `.env.local` or put real provider keys in `VITE_` variables.
-
-## Note for organizers and judges
-
-Read [docs/Decodify_Problem_Statement.pdf](docs/Decodify_Problem_Statement.pdf) and [docs/CHALLENGES.md](docs/CHALLENGES.md) before kickoff. On Level Select, press **`U`** to unlock every level in a team's build immediately so you can reach custom levels in seconds.
