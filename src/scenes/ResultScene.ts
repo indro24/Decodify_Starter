@@ -48,13 +48,18 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
+    const ms = gameState.levelTimeMs;
+    const time = `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}.${String(Math.floor((ms % 1000) / 10)).padStart(2, '0')}`;
     const lines = complete
       ? [
-          `Coins collected   ${data.coins}`,
-          `Score             ${data.score}`,
-          `Lives remaining   ${data.lives}`,
+          `Coins ${String(data.coins).padEnd(5)}  Score ${data.score}`,
+          `Time  ${time}  Crashes ${gameState.levelDeaths}`,
+          `Lives remaining  ${data.lives}`,
         ]
-      : [`Coins collected   ${data.coins}`, `Score             ${data.score}`];
+      : [
+          `Coins ${data.coins}   Score ${data.score}`,
+          `Crashes this level  ${gameState.levelDeaths}`,
+        ];
 
     this.add
       .text(GAME.WIDTH / 2, 236, lines.join('\n'), {
@@ -71,7 +76,7 @@ export class ResultScene extends Phaser.Scene {
       this.add
         .text(
           GAME.WIDTH / 2,
-          316,
+          340,
           `best on this level   ${best.coins} coins  ·  ${best.score} pts`,
           {
             fontFamily: GAME.MONO,

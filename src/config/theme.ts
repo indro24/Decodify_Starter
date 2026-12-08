@@ -29,6 +29,34 @@ export const THEMES: Record<ThemeName, Theme> = {
     cloud: 0xf0b8a8,
     accent: 0xe38f5c,
   },
+  // Kernel Panic world: neon circuit boards inside a crashing machine.
+  kernel: {
+    sky: 0x070b1a,
+    hillFar: 0x0f1b3d,
+    hillNear: 0x16285a,
+    cloud: 0x00e5ff,
+    accent: 0x00e5ff,
+    tiles: 'circuit',
+    backdrop: 'grid',
+  },
+  firewall: {
+    sky: 0x14050b,
+    hillFar: 0x2b0a17,
+    hillNear: 0x401025,
+    cloud: 0xff3355,
+    accent: 0xff3355,
+    tiles: 'circuit',
+    backdrop: 'grid',
+  },
+  core: {
+    sky: 0x0d0718,
+    hillFar: 0x1f0f3a,
+    hillNear: 0x2e1655,
+    cloud: 0xff2bd6,
+    accent: 0xff2bd6,
+    tiles: 'circuit',
+    backdrop: 'grid',
+  },
 };
 
 export function resolveTheme(name?: string): Theme {

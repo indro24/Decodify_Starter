@@ -5,6 +5,7 @@ import { resolveTheme } from '@/config/theme';
 import { registerAnimations } from '@/core/animations';
 import { createBackground } from '@/core/background';
 import { createGameTextures } from '@/core/textures';
+import { createCyberTextures } from '@/core/cyberTextures';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
 
@@ -22,6 +23,7 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     loadTuningOverrides();
     createGameTextures(this);
+    createCyberTextures(this);
     this.scene.start(SCENES.PRELOAD);
   }
 }
@@ -81,7 +83,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    const theme = resolveTheme('meadow');
+    const theme = resolveTheme('kernel');
     createBackground(this, theme, GAME.WIDTH);
 
     const centerX = GAME.WIDTH / 2;
@@ -96,13 +98,13 @@ export class TitleScene extends Phaser.Scene {
         strokeThickness: 10,
       })
       .setOrigin(0.5)
-      .setShadow(0, 6, '#00000055', 12);
+      .setShadow(0, 0, '#00e5ff', 18);
 
     this.add
-      .text(centerX, 214, 'a platformer starter kit', {
+      .text(centerX, 214, 'KERNEL PANIC  ·  escape the crashing machine', {
         fontFamily: GAME.FONT,
         fontSize: '20px',
-        color: '#eaf3ff',
+        color: '#7df9ff',
       })
       .setOrigin(0.5);
 
@@ -130,7 +132,7 @@ export class TitleScene extends Phaser.Scene {
       .text(
         centerX,
         444,
-        'A / D or ← →   move        SPACE   jump        ESC   pause        ~   tuning',
+        '← →  move     SPACE  jump     SHIFT / X  dash     M  mute     ESC  pause',
         {
           fontFamily: GAME.MONO,
           fontSize: '13px',
@@ -140,7 +142,7 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.footer = this.add
-      .text(centerX, GAME.HEIGHT - 28, 'Workshop build 0.1   ·   R resets saved progress', {
+      .text(centerX, GAME.HEIGHT - 28, 'Kernel Panic build 1.0   ·   R resets saved progress', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#c9d6e8',
@@ -163,7 +165,9 @@ export class TitleScene extends Phaser.Scene {
       this.footer.setText('Press R again to erase saved progress').setColor('#ffb4b4');
       this.time.delayedCall(2500, () => {
         this.resetArmed = false;
-        this.footer.setText('Workshop build 0.1   ·   R resets saved progress').setColor('#c9d6e8');
+        this.footer
+          .setText('Kernel Panic build 1.0   ·   R resets saved progress')
+          .setColor('#c9d6e8');
       });
       return;
     }

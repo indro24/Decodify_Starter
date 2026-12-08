@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { GAME, SCENES } from '@/config/game';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
-import { WORLDS, type World } from '@/levels/worlds';
+import { WORLDS, registerLevel, type World } from '@/levels/worlds';
+import { buildFuzzLevel } from '@/ai/fuzz';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
 import type { LevelDef } from '@/types';
@@ -27,11 +28,12 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   create(): void {
-    const theme = resolveTheme('meadow');
+    this.fuzzBusy = false;
+    const theme = resolveTheme('kernel');
     createBackground(this, theme, GAME.WIDTH);
 
     this.add
-      .text(GAME.WIDTH / 2, 64, 'Choose a Level', {
+      .text(GAME.WIDTH / 2, 46, 'Choose a Level', {
         fontFamily: GAME.FONT,
         fontSize: '42px',
         fontStyle: 'bold',
@@ -42,17 +44,22 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.add
-      .text(GAME.WIDTH / 2, 106, 'Beat a level to unlock the next one', {
-        fontFamily: GAME.FONT,
-        fontSize: '16px',
-        color: '#e6f0ff',
-      })
+      .text(
+        GAME.WIDTH / 2,
+        84,
+        'Beat a level to unlock the next one   ·   press F for an AI fuzz level',
+        {
+          fontFamily: GAME.FONT,
+          fontSize: '16px',
+          color: '#e6f0ff',
+        },
+      )
       .setOrigin(0.5);
 
     let worldIndex = 0;
     for (const world of WORLDS) {
       this.add
-        .text(GAME.WIDTH / 2, 168 + worldIndex * 210, world.name, {
+        .text(GAME.WIDTH / 2, 124 + worldIndex * 182, world.name.toUpperCase(), {
           fontFamily: GAME.MONO,
           fontSize: '14px',
           color: '#ffe9a8',
@@ -60,7 +67,7 @@ export class LevelSelectScene extends Phaser.Scene {
         .setOrigin(0.5);
 
       world.levels.forEach((level, localIndex) => {
-        this.createCard(world, level, localIndex, 168 + worldIndex * 210 + 108);
+        this.createCard(world, level, localIndex, 124 + worldIndex * 182 + 86);
       });
       worldIndex += 1;
     }
@@ -69,7 +76,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .text(
         GAME.WIDTH / 2,
         GAME.HEIGHT - 34,
-        '← →  select        ENTER  play        1-9  quick play        U  unlock all        ESC  back',
+        '← →  select      ENTER  play      1-9  quick play      U  unlock all      F  fuzz level      ESC  back',
         { fontFamily: GAME.MONO, fontSize: '13px', color: '#dbe7ff' },
       )
       .setOrigin(0.5);
@@ -85,6 +92,7 @@ export class LevelSelectScene extends Phaser.Scene {
       this.scene.restart();
     });
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start(SCENES.TITLE));
+    this.input.keyboard?.on('keydown-F', () => void this.startFuzz());
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
       const match = /^Digit([1-9])$/.exec(event.code);
       if (!match) return;
@@ -99,7 +107,7 @@ export class LevelSelectScene extends Phaser.Scene {
   private createCard(world: World, level: LevelDef, localIndex: number, y: number): void {
     const unlocked = save.isUnlocked(level.id);
     const width = 230;
-    const height = 168;
+    const height = 136;
     const gap = 34;
     const total = world.levels.length * width + (world.levels.length - 1) * gap;
     const x = GAME.WIDTH / 2 - total / 2 + width / 2 + localIndex * (width + gap);
@@ -116,7 +124,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5, 0);
 
     const name = this.add
-      .text(0, -22, level.name, {
+      .text(0, -14, level.name, {
         fontFamily: GAME.FONT,
         fontSize: '22px',
         color: unlocked ? '#ffffff' : '#7d8ea6',
@@ -127,7 +135,7 @@ export class LevelSelectScene extends Phaser.Scene {
 
     const best = save.bestFor(level.id);
     const stats = this.add
-      .text(0, 34, best ? `best  ${best.coins} coins  ·  ${best.score} pts` : 'not played yet', {
+      .text(0, 22, best ? `best  ${best.coins} coins  ·  ${best.score} pts` : 'not played yet', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#b9c9dd',
@@ -136,7 +144,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const badge = this.add
-      .text(0, height / 2 - 26, unlocked ? 'PLAY' : 'LOCKED', {
+      .text(0, height / 2 - 20, unlocked ? 'PLAY' : 'LOCKED', {
         fontFamily: GAME.FONT,
         fontSize: '14px',
         fontStyle: 'bold',
@@ -170,6 +178,46 @@ export class LevelSelectScene extends Phaser.Scene {
 
   private move(delta: number): void {
     this.select(this.selected + delta);
+  }
+
+  private fuzzBusy = false;
+
+  /** AI Demo B: generate, validate and play a fresh level. Works offline too. */
+  private async startFuzz(): Promise<void> {
+    if (this.fuzzBusy) return;
+    this.fuzzBusy = true;
+    const panel = this.add
+      .text(
+        GAME.WIDTH / 2,
+        GAME.HEIGHT / 2,
+        'FUZZING A NEW LEVEL…\nasking the AI for a design brief',
+        {
+          fontFamily: GAME.MONO,
+          fontSize: '18px',
+          color: '#7df9ff',
+          backgroundColor: '#070b1aee',
+          padding: { x: 24, y: 18 },
+          align: 'center',
+        },
+      )
+      .setOrigin(0.5)
+      .setDepth(500);
+    const seed = Date.now() % 100000;
+    const useAi =
+      import.meta.env?.VITE_AI_DISABLED !== 'true' &&
+      Boolean(import.meta.env?.DEV || import.meta.env?.VITE_AI_BASE_URL);
+    // Cap the wait: offline judges should never sit on a spinner.
+    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000));
+    const built = await Promise.race([buildFuzzLevel(seed, useAi), timeout]);
+    const result = built ?? (await buildFuzzLevel(seed, false));
+    registerLevel(result.level);
+    panel.setText(
+      `${result.level.name}\n${result.source === 'ai' ? 'designed by AI ✔ validated' : 'offline seed ' + seed + ' ✔ validated'}`,
+    );
+    this.time.delayedCall(900, () => {
+      gameState.startRun(result.level.id);
+      this.scene.start(SCENES.GAME, { levelId: result.level.id });
+    });
   }
 
   private startSelected(): void {

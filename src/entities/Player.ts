@@ -3,6 +3,7 @@ import { DEPTH } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { input } from '@/systems/InputManager';
 import { approach } from '@/utils/math';
+import { sfx } from '@/core/sfx';
 import type { PlayerSpec } from '@/content/player';
 
 export const PLAYER_ANIM = {
@@ -53,6 +54,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.play(PLAYER_ANIM.idle);
   }
 
+  /** True while an ability makes the player an attack (e.g. dash). */
+  get isDashing(): boolean {
+    return false;
+  }
+
   /** Facing direction: 1 = right, -1 = left. */
   get direction(): number {
     return this.facing;
@@ -93,6 +99,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.buffer > 0) {
       if (this.coyote > 0) {
         this.body.setVelocityY(-TUNING.jumpVelocity);
+        sfx.jump();
         this.buffer = 0;
         this.coyote = 0;
         this.jumpCutDone = false;
@@ -141,7 +148,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   springBounce(): void {
     this.body.setVelocityY(-TUNING.springVelocity);
-    this.jumpCutDone = false;
+    // Kernel Panic: springs always give the full launch (no need to hold jump).
+    this.jumpCutDone = true;
   }
 
   /**

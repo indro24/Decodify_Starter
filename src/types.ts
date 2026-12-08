@@ -49,7 +49,7 @@ export interface LevelDef {
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk';
+export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'kernel' | 'firewall' | 'core';
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -58,6 +58,10 @@ export interface Theme {
   hillNear: number;
   cloud: number;
   accent: number;
+  /** Tile art set. Defaults to grass. */
+  tiles?: 'grass' | 'circuit';
+  /** Background style. Defaults to hills. */
+  backdrop?: 'hills' | 'grid';
 }
 
 /** Payloads for the global event bus. Add your own events here. */
@@ -76,6 +80,9 @@ export interface GameEvents {
   'level:complete': { levelId: string; coins: number; score: number; lives: number };
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
+  'keys:changed': { held: number; total: number };
+  checkpoint: { x: number; y: number };
+  'deaths:changed': { deaths: number };
   'tuning:changed': { key: string; value: number };
 }
 

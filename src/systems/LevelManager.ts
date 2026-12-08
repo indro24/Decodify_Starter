@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
 import { createEntity } from '@/core/Registry';
 import { TEX } from '@/core/textures';
+import { CTEX } from '@/core/cyberTextures';
+import { resolveTheme } from '@/config/theme';
 import { levelHeight, levelWidth, kindForChar } from '@/data/legend';
 import { Spring } from '@/entities/Spring';
 import { Spikes } from '@/entities/Spikes';
@@ -90,9 +92,10 @@ export class LevelManager {
           case 'solid': {
             this.solidGrid.add(`${x},${y}`);
             const exposedTop = this.kindAt(x, y - 1) !== 'solid';
-            this.scene.add
-              .image(px, py, exposedTop ? TEX.tileGrass : TEX.tileDirt)
-              .setDepth(DEPTH.tiles);
+            const circuit = resolveTheme(this.def.theme).tiles === 'circuit';
+            const top = circuit ? CTEX.circuitTop : TEX.tileGrass;
+            const body = circuit ? CTEX.circuit : TEX.tileDirt;
+            this.scene.add.image(px, py, exposedTop ? top : body).setDepth(DEPTH.tiles);
             break;
           }
           case 'oneway':

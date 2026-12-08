@@ -4,6 +4,12 @@ import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
 import { Walker } from '@/entities/enemies/Walker';
+import { BugDrone } from '@/entities/enemies/BugDrone';
+import { Checkpoint } from '@/entities/Checkpoint';
+import { DebugDuck } from '@/entities/DebugDuck';
+import { FirewallGate } from '@/entities/FirewallGate';
+import { GlitchBlock } from '@/entities/GlitchBlock';
+import { KeyShard } from '@/entities/KeyShard';
 
 /**
  * ┌──────────────────────────────────────────────────────────────────┐
@@ -81,5 +87,46 @@ registerEntity('npc.keeper', (scene, spec) => {
  *   import { MySlime } from '@/entities/enemies/MySlime';
  *   registerEntity('enemy.slime', (scene, spec) => new MySlime(scene, spec.x, spec.y));
  */
+
+/* ---------------------------------------- KERNEL PANIC: our own cast ___ */
+
+registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
+
+registerEntity('block.glitch', (scene, spec) => {
+  return new GlitchBlock(scene, spec.x, spec.y, {
+    period: num(spec.period, 2400),
+    offset: num(spec.offset, 0),
+    on: num(spec.on, 0.6),
+  });
+});
+
+registerEntity(
+  'key',
+  (scene, spec) => new KeyShard(scene, spec.x, spec.y, String(spec.channel ?? 'a')),
+);
+
+registerEntity(
+  'gate',
+  (scene, spec) =>
+    new FirewallGate(scene, spec.x, spec.y, num(spec.h, 3), String(spec.channel ?? 'a')),
+);
+
+registerEntity('enemy.drone', (scene, spec) => {
+  return new BugDrone(scene, spec.x, spec.y, {
+    range: num(spec.range, 3),
+    bob: num(spec.bob, 18),
+    speed: num(spec.speed, 1),
+  });
+});
+
+registerEntity('npc.duck', (scene, spec) => {
+  const lines = Array.isArray(spec.lines) ? spec.lines.map(String) : [];
+  return new DebugDuck(scene, spec.x, spec.y, lines, scene.duckContext());
+});
+
+function num(value: unknown, fallback: number): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
 
 // Nothing else needed: importing this file runs the registrations.

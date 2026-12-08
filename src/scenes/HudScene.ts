@@ -3,7 +3,7 @@ import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
-import { gameState } from '@/systems/GameState';
+import { gameState, MAX_LIVES } from '@/systems/GameState';
 import { TouchControls } from '@/ui/TouchControls';
 
 /**
@@ -20,6 +20,9 @@ export class HudScene extends Phaser.Scene {
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
+  private timerText!: Phaser.GameObjects.Text;
+  private statusText!: Phaser.GameObjects.Text;
+  private keysText!: Phaser.GameObjects.Text;
 
   constructor() {
     super(SCENES.HUD);
@@ -74,7 +77,7 @@ export class HudScene extends Phaser.Scene {
       .on('pointerdown', () => this.pauseGame());
 
     this.toast = this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 74, '', {
+      .text(GAME.WIDTH / 2, 104, '', {
         fontFamily: GAME.FONT,
         fontSize: '16px',
         color: '#ffffff',
@@ -87,6 +90,20 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud)
       .setAlpha(0);
 
+    this.timerText = this.add
+      .text(GAME.WIDTH / 2, 40, '', { fontFamily: GAME.MONO, fontSize: '12px', color: '#7df9ff' })
+      .setOrigin(0.5, 0)
+      .setDepth(DEPTH.hud);
+
+    this.statusText = this.add
+      .text(12, 62, '', { fontFamily: GAME.MONO, fontSize: '11px', color: '#9fb4cc' })
+      .setDepth(DEPTH.hud);
+
+    this.keysText = this.add
+      .text(GAME.WIDTH - 12, 62, '', { fontFamily: GAME.MONO, fontSize: '12px', color: '#ffe14d' })
+      .setOrigin(1, 0)
+      .setDepth(DEPTH.hud);
+
     this.refreshStats();
 
     this.unsubscribers.push(
@@ -94,6 +111,11 @@ export class HudScene extends Phaser.Scene {
       bus.on('score:changed', () => this.refreshStats()),
       bus.on('lives:changed', () => this.refreshStats()),
       bus.on('toast', ({ text }) => this.showToast(text)),
+      bus.on('keys:changed', ({ held, total }) => {
+        this.keysText.setText(
+          total > 0 ? `FIREWALLS ${held}/${total} ${held === total ? '✔' : '🔒'}` : '',
+        );
+      }),
     );
 
     if (level?.hint) {
@@ -112,11 +134,28 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
+  override update(): void {
+    const ms = gameState.levelTimeMs;
+    const m = Math.floor(ms / 60000);
+    const sec = Math.floor((ms % 60000) / 1000);
+    const cs = Math.floor((ms % 1000) / 10);
+    this.timerText.setText(
+      `⏱ ${m}:${String(sec).padStart(2, '0')}.${String(cs).padStart(2, '0')}   ✖ ${gameState.levelDeaths}`,
+    );
+    const game = this.scene.get(SCENES.GAME) as { player?: { dashReady?: boolean } } | undefined;
+    const ready = game?.player?.dashReady;
+    if (ready !== undefined) {
+      this.statusText
+        .setText(ready ? 'DASH ▶ READY  [SHIFT]' : 'DASH ▷ ......')
+        .setColor(ready ? '#00e5ff' : '#55617a');
+    }
+  }
+
   private refreshStats(): void {
     this.coinsText.setText(`${gameState.coins}`);
     this.scoreText.setText(`SCORE ${gameState.score}`);
     const filled = '♥'.repeat(gameState.lives);
-    const empty = '♡'.repeat(Math.max(0, 3 - gameState.lives));
+    const empty = '♡'.repeat(Math.max(0, MAX_LIVES - gameState.lives));
     this.livesText.setText(filled + empty);
   }
 

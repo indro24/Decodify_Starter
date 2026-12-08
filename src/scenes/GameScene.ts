@@ -19,6 +19,12 @@ import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
 import { TuningPanel } from '@/ui/TuningPanel';
 import type { LevelDef, RunResult } from '@/types';
+import { sfx } from '@/core/sfx';
+import { Bit } from '@/content/player';
+import type { Checkpoint } from '@/entities/Checkpoint';
+import type { FirewallGate } from '@/entities/FirewallGate';
+import type { KeyShard } from '@/entities/KeyShard';
+import type { DeathCause, DuckContext } from '@/ai/duck';
 
 export interface WorldGroups {
   coins: Phaser.Physics.Arcade.Group;
@@ -27,10 +33,16 @@ export interface WorldGroups {
   springs: Phaser.Physics.Arcade.StaticGroup;
   hazards: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
+  checkpoints: Phaser.Physics.Arcade.StaticGroup;
+  glitch: Phaser.Physics.Arcade.StaticGroup;
+  keys: Phaser.Physics.Arcade.Group;
+  gates: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
   levelId?: string;
+  /** True when restarting after a death: keep checkpoint and level stats. */
+  respawn?: boolean;
 }
 
 /**
@@ -68,7 +80,7 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.dying = false;
     this.platformPrev.clear();
-    gameState.startLevel(def.id);
+    if (!data.respawn || gameState.currentLevelId !== def.id) gameState.startLevel(def.id);
     input.clearTransient();
 
     this.physics.world.gravity.y = TUNING.gravity;
@@ -83,12 +95,26 @@ export class GameScene extends Phaser.Scene {
       springs: this.physics.add.staticGroup(),
       hazards: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
+      checkpoints: this.physics.add.staticGroup(),
+      glitch: this.physics.add.staticGroup(),
+      keys: this.physics.add.group({ allowGravity: false }),
+      gates: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(this, def);
     this.level.build();
 
-    const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
+    this.restorePickups();
+
+    let spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
+    const cp = gameState.checkpoint;
+    if (cp) {
+      spawn = { x: cp.x, y: cp.y - 8 };
+      for (const child of this.groups.checkpoints.getChildren()) {
+        const flag = child as Checkpoint;
+        if (Math.abs(flag.x - cp.x) < 2) flag.setCommitted(false);
+      }
+    }
     this.player = createPlayer(this, spawn.x, spawn.y);
 
     this.setupCamera();
@@ -124,10 +150,11 @@ export class GameScene extends Phaser.Scene {
 
     if (this.finished || this.dying) return;
 
+    gameState.levelTimeMs += delta;
     this.player.update(time, delta);
     this.carryRiders();
 
-    if (this.player.y > this.level.heightPx + 120) this.killPlayer();
+    if (this.player.y > this.level.heightPx + 120) this.killPlayer('fall');
   }
 
   /* ------------------------------------------------------------- setup */
@@ -159,7 +186,20 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.physics.add.overlap(this.player, this.groups.hazards, () => {
-      this.killPlayer();
+      this.killPlayer('spikes');
+    });
+
+    this.physics.add.collider(this.player, this.groups.glitch);
+    this.physics.add.collider(this.player, this.groups.gates);
+    this.physics.add.collider(this.groups.enemies, this.groups.glitch);
+    this.physics.add.collider(this.groups.enemies, this.groups.gates);
+
+    this.physics.add.overlap(this.player, this.groups.keys, (_p, object) => {
+      this.handleKey(object as KeyShard);
+    });
+
+    this.physics.add.overlap(this.player, this.groups.checkpoints, (_p, object) => {
+      this.handleCheckpoint(object as Checkpoint);
     });
 
     this.physics.add.overlap(this.player, this.groups.springs, (_p, object) => {
@@ -183,6 +223,9 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-R', () => {
       if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
     });
+    this.input.keyboard?.on('keydown-M', () => {
+      bus.emit('toast', { text: sfx.toggleMute() ? 'Sound off (M)' : 'Sound on (M)' });
+    });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
       this.tuning.toggle();
@@ -194,6 +237,8 @@ export class GameScene extends Phaser.Scene {
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
     gameState.addCoin();
+    gameState.takePickup(String(coin.getData('pid')));
+    sfx.coin();
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
@@ -203,7 +248,21 @@ export class GameScene extends Phaser.Scene {
     const player = this.player;
     const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
 
+    if (player.isDashing) {
+      // Overclock Dash: plough straight through bugs and get the dash back.
+      enemy.kill();
+      if (player instanceof Bit) player.refillDash();
+      gameState.addScore(enemy.points + 50);
+      this.burst(enemy.x, enemy.y, 0x00e5ff, 12);
+      this.hitstop(60);
+      this.cameras.main.shake(90, 0.005);
+      sfx.stomp();
+      return;
+    }
+
     if (stomping) {
+      sfx.stomp();
+      this.hitstop(40);
       enemy.kill();
       player.bounce();
       gameState.addScore(enemy.points);
@@ -213,6 +272,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (!player.hurt(enemy.x, this.time.now)) return;
+    sfx.hurt();
+    gameState.lastCause = 'enemy';
     this.burst(player.x, player.y, 0xff6b6b, 5);
     if (!gameState.loseLife()) this.gameOver();
   }
@@ -223,23 +284,108 @@ export class GameScene extends Phaser.Scene {
     if (player.body.velocity.y < -50 || !spring.canTrigger()) return;
     spring.trigger();
     player.springBounce();
+    sfx.spring();
     this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
   }
 
   /* ------------------------------------------------------------- state */
 
-  private killPlayer(): void {
+  private killPlayer(cause: DeathCause = 'fall'): void {
     if (this.dying || this.finished) return;
     this.dying = true;
 
     this.player.kill();
+    gameState.recordDeath(cause);
+    sfx.death();
     const alive = gameState.loseLife();
     this.cameras.main.shake(140, 0.009);
+    this.burst(this.player.x, this.player.y, 0xff2bd6, 14);
 
     this.time.delayedCall(780, () => {
-      if (alive) this.scene.restart({ levelId: this.levelDef.id });
+      if (alive) this.scene.restart({ levelId: this.levelDef.id, respawn: true });
       else this.gameOver();
     });
+  }
+
+  /* ------------------------------------------------- kernel panic rules */
+
+  /** Snapshot for the Debug Duck's adaptive hints. */
+  duckContext(): DuckContext {
+    const gates = (this.levelDef?.objects ?? []).filter((o) => o.type === 'gate').length;
+    const keysTaken = [...gameState.pickups].filter((id) => id.startsWith('key@')).length;
+    return {
+      levelId: this.levelDef?.id ?? '',
+      levelName: this.levelDef?.name ?? '',
+      levelHint: this.levelDef?.hint,
+      deaths: gameState.levelDeaths,
+      seconds: gameState.levelTimeMs / 1000,
+      keysLeft: Math.max(0, gates - keysTaken),
+      lastCause: gameState.lastCause,
+    };
+  }
+
+  /** After a respawn, keep coins/keys collected before the last checkpoint. */
+  private restorePickups(): void {
+    for (const child of [...this.groups.coins.getChildren()]) {
+      const coin = child as Coin;
+      const id = `coin@${Math.round(coin.x)},${Math.round(coin.y)}`;
+      coin.setData('pid', id);
+      if (gameState.hasPickup(id)) coin.destroy();
+    }
+    for (const child of [...this.groups.keys.getChildren()]) {
+      const key = child as KeyShard;
+      if (gameState.hasPickup(key.id)) {
+        this.openGates(key.channel, true);
+        key.destroy();
+      }
+    }
+    this.emitKeys();
+  }
+
+  private handleKey(key: KeyShard): void {
+    if (!key.collect()) return;
+    gameState.takePickup(key.id);
+    sfx.key();
+    this.burst(key.x, key.y, 0xffe14d, 12);
+    this.openGates(key.channel, false);
+    bus.emit('toast', { text: 'Decrypt key acquired: firewall disabled!' });
+    this.emitKeys();
+  }
+
+  private openGates(channel: string, instant: boolean): void {
+    let opened = false;
+    for (const child of this.groups.gates.getChildren()) {
+      const gate = child as FirewallGate;
+      if (gate.channel === channel && !gate.opened) {
+        gate.open(instant);
+        opened = true;
+      }
+    }
+    if (opened && !instant) {
+      this.time.delayedCall(150, () => sfx.gate());
+      this.cameras.main.shake(200, 0.004);
+    }
+  }
+
+  private emitKeys(): void {
+    const total = this.groups.gates.getChildren().length;
+    const held = this.groups.gates.getChildren().filter((g) => (g as FirewallGate).opened).length;
+    bus.emit('keys:changed', { held, total });
+  }
+
+  private handleCheckpoint(flag: Checkpoint): void {
+    if (flag.active_) return;
+    flag.setCommitted(true);
+    gameState.commit(flag.x, flag.y - 32);
+    sfx.checkpoint();
+    this.burst(flag.x, flag.y - 48, 0x2bff88, 14);
+    bus.emit('toast', { text: 'git commit -m "checkpoint"   ✔ progress saved' });
+  }
+
+  /** A tiny freeze-frame on impact. Sells hits. */
+  private hitstop(ms: number): void {
+    this.physics.world.pause();
+    this.time.delayedCall(ms, () => this.physics.world.resume());
   }
 
   private gameOver(): void {
@@ -270,6 +416,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
+    sfx.win();
     this.cameras.main.flash(180, 255, 255, 255);
 
     this.time.delayedCall(550, () => this.finishRun('complete'));
