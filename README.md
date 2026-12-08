@@ -1,6 +1,6 @@
 # Decodify: Kernel Panic
 
-> **Decode December 2026 · Online Preliminary** · Team: **TEAM_NAME** · Members: MEMBER_1, MEMBER_2, MEMBER_3, MEMBER_4
+> **Decode December 2026 · Online Preliminary** · Team: NecroPolis · Members: Indronil Bhattacherjee, Topon Chandro Ray, Tuhin Kumar Datta, Md Anik Hasan
 
 **Decodify: Kernel Panic** turns the 2-level Decodify starter into a short, complete platformer with its own world, story, mechanics, sound and two AI features.
 
